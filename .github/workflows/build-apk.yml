@@ -1,43 +1,42 @@
-name: Build APK
+
+name: Publicar web
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Descomprimir el proyecto
+      - name: Descomprimir la web
         run: |
-          mkdir proj
-          ZIP=$(ls -1 *.zip | sort -V | tail -n 1)
+          mkdir site
+          ZIP=$(ls -1 StudyAI-web*.zip | sort -V | tail -n 1)
           echo "Usando: $ZIP"
-          unzip -q "$ZIP" -d proj
-          DIR=$(dirname "$(find proj -name settings.gradle.kts | head -n 1)")
-          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          unzip -q "$ZIP" -d site
+          ls site
 
-      - uses: actions/setup-java@v4
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
         with:
-          distribution: temurin
-          java-version: "17"
+          path: site
 
-      - name: Aceptar licencias del SDK
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-
-      - name: Compilar
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle assembleDebug --no-daemon
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: StudyAI-debug-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+      - id: deployment
+        uses: actions/deploy-pages@v4
